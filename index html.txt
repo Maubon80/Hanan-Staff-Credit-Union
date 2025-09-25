@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hanan Staff Investment</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Hanan Staff Investment System</h1>
+  </header>
+  <div class="container">
+    <!-- Member Section -->
+    <div class="section" id="member-section">
+      <h2>Members / Contributions</h2>
+      <div>
+        <label for="member-name">Member Name</label>
+        <input type="text" id="member-name" placeholder="Enter full name">
+        <label for="member-contrib">Choose Contribution Amount</label>
+        <select id="member-contrib">
+          <option value="10">10</option>
+          <option value="20">20</option>
+          <option value="30">30</option>
+          <option value="40">40</option>
+          <option value="50">50</option>
+        </select>
+        <button id="add-member-btn">Add Member</button>
+      </div>
+      <h3>Current Members</h3>
+      <table id="members-table">
+        <thead><tr><th>ID</th><th>Name</th><th>Contribution</th><th>Total Contributed</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- Loan Application -->
+    <div class="section" id="loan-section">
+      <h2>Loan Application</h2>
+      <div>
+        <label for="loan-member-id">Member ID</label>
+        <input type="number" id="loan-member-id" placeholder="Enter member ID">
+        <label for="loan-amount">Loan Amount</label>
+        <input type="number" id="loan-amount" placeholder="Enter amount">
+        <label for="loan-purpose">Purpose / Notes</label>
+        <textarea id="loan-purpose" rows="2"></textarea>
+        <button id="apply-loan-btn">Apply for Loan</button>
+      </div>
+      <h3>Loan Applications</h3>
+      <table id="applications-table">
+        <thead><tr><th>App ID</th><th>Member</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- Active Loans & Repayment Plan -->
+    <div class="section" id="active-loan-section">
+      <h2>Active Loans & Repayment</h2>
+      <table id="loans-table">
+        <thead><tr>
+          <th>Loan ID</th><th>Member</th><th>Principal</th><th>Interest Rate</th><th># Fortnights</th>
+          <th>Fortnightly Payment</th><th>Remaining Balance</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div id="repayment‑schedule" class="repayment‑schedule"></div>
+    </div>
+
+    <!-- Dividend Report & Print -->
+    <div class="section" id="dividend-section">
+      <h2>Dividend & Reports</h2>
+      <button id="compute-dividend-btn">Compute Dividend</button>
+      <div id="dividend-report"></div>
+      <button class="print-btn" id="print-report-btn">Print Report</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

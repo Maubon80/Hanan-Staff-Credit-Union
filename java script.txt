@@ -1,0 +1,214 @@
+let members = [];
+let applications = [];
+let loans = [];
+let nextMemberId = 1;
+let nextAppId = 1;
+let nextLoanId = 1;
+
+const ANNUAL_INTEREST_RATE = 0.12;
+const FORTNIGHTS_PER_YEAR = 26;
+
+function formatMoney(x) {
+  return x.toFixed(2);
+}
+
+function findMember(id) {
+  return members.find(m => m.id === id);
+}
+
+document.getElementById('add-member-btn').addEventListener('click', () => {
+  const name = document.getElementById('member-name').value.trim();
+  const contrib = parseFloat(document.getElementById('member-contrib').value);
+  if (!name) {
+    alert('Enter member name');
+    return;
+  }
+  const member = {
+    id: nextMemberId++,
+    name,
+    contrib,
+    totalContributed: 0,
+    loanIds: [],
+    dividend: 0
+  };
+  members.push(member);
+  updateMembersTable();
+  document.getElementById('member-name').value = '';
+});
+
+function updateMembersTable() {
+  const tbody = document.querySelector('#members-table tbody');
+  tbody.innerHTML = '';
+  members.forEach(m => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${m.id}</td><td>${m.name}</td><td>${formatMoney(m.contrib)}</td><td>${formatMoney(m.totalContributed)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function accumulateContributions() {
+  members.forEach(m => {
+    m.totalContributed += m.contrib;
+  });
+}
+
+document.getElementById('apply-loan-btn').addEventListener('click', () => {
+  const memberId = parseInt(document.getElementById('loan-member-id').value);
+  const amount = parseFloat(document.getElementById('loan-amount').value);
+  const purpose = document.getElementById('loan-purpose').value.trim();
+  const member = findMember(memberId);
+  if (!member || isNaN(amount) || amount <= 0) {
+    alert('Invalid member or loan amount');
+    return;
+  }
+  if (member.totalContributed < member.contrib * 6) {
+    alert('Member must have contributed at least 6 periods');
+    return;
+  }
+  const app = {
+    id: nextAppId++,
+    memberId,
+    amount,
+    purpose,
+    status: 'Pending'
+  };
+  applications.push(app);
+  updateApplicationsTable();
+  document.getElementById('loan-member-id').value = '';
+  document.getElementById('loan-amount').value = '';
+  document.getElementById('loan-purpose').value = '';
+});
+
+function updateApplicationsTable() {
+  const tbody = document.querySelector('#applications-table tbody');
+  tbody.innerHTML = '';
+  applications.forEach(app => {
+    const member = findMember(app.memberId);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${app.id}</td><td>${member.name}</td><td>${formatMoney(app.amount)}</td><td class="${app.status.toLowerCase()}">${app.status}</td>
+      <td>${app.status === 'Pending' ? `<button onclick="approveLoan(${app.id})">Approve</button> <button onclick="rejectLoan(${app.id})">Reject</button>` : ''}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function amortizationPayment(P, r, n) {
+  const i = r / FORTNIGHTS_PER_YEAR;
+  return (P * i * Math.pow(1 + i, n)) / (Math.pow(1 + i, n) - 1);
+}
+
+function solveNumberOfPeriods(P, r, payment) {
+  const i = r / FORTNIGHTS_PER_YEAR;
+  if (payment <= P * i) return null;
+  const n = Math.log(payment / (payment - P * i)) / Math.log(1 + i);
+  return Math.ceil(n);
+}
+
+function approveLoan(appId) {
+  const app = applications.find(a => a.id === appId);
+  if (!app || app.status !== 'Pending') return;
+  const member = findMember(app.memberId);
+  app.status = 'Approved';
+
+  const principal = app.amount;
+  const r = ANNUAL_INTEREST_RATE;
+  const maxTerm = 52;
+  const paymentPerFortnight = amortizationPayment(principal, r, maxTerm);
+  const numFortnights = solveNumberOfPeriods(principal, r, paymentPerFortnight) || maxTerm;
+  const actualPayment = amortizationPayment(principal, r, numFortnights);
+
+  let schedule = [];
+  let remaining = principal;
+  for (let i = 1; i <= numFortnights; i++) {
+    const interest = remaining * (r / FORTNIGHTS_PER_YEAR);
+    const principalPortion = actualPayment - interest;
+    remaining -= principalPortion;
+    if (remaining < 0) remaining = 0;
+    schedule.push({
+      period: i,
+      payment: actualPayment,
+      interest,
+      principal: principalPortion,
+      remainingBalance: remaining
+    });
+  }
+
+  const loan = {
+    id: nextLoanId++,
+    memberId: app.memberId,
+    principal,
+    interestRate: r,
+    numFortnights,
+    paymentPerFortnight: actualPayment,
+    remainingBalance: principal,
+    schedule
+  };
+  loans.push(loan);
+  member.loanIds.push(loan.id);
+  updateLoansTable();
+  updateApplicationsTable();
+}
+
+function rejectLoan(appId) {
+  const app = applications.find(a => a.id === appId);
+  if (!app || app.status !== 'Pending') return;
+  app.status = 'Rejected';
+  updateApplicationsTable();
+}
+
+function updateLoansTable() {
+  const tbody = document.querySelector('#loans-table tbody');
+  const schedDiv = document.getElementById('repayment‑schedule');
+  tbody.innerHTML = '';
+  schedDiv.innerHTML = '';
+
+  loans.forEach(loan => {
+    const member = findMember(loan.memberId);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${loan.id}</td><td>${member.name}</td><td>${formatMoney(loan.principal)}</td><td>${(loan.interestRate * 100).toFixed(2)}%</td>
+      <td>${loan.numFortnights}</td><td>${formatMoney(loan.paymentPerFortnight)}</td><td>${formatMoney(loan.remainingBalance)}</td>`;
+    tbody.appendChild(tr);
+
+    const heading = document.createElement('h3');
+    heading.textContent = `Repayment Schedule for Loan ID ${loan.id}`;
+    schedDiv.appendChild(heading);
+    const tbl = document.createElement('table');
+    const thRow = document.createElement('tr');
+    thRow.innerHTML = '<th>Period #</th><th>Payment</th><th>Interest</th><th>Principal</th><th>Remaining Balance</th>';
+    tbl.appendChild(thRow);
+    loan.schedule.forEach(row => {
+      const rtr = document.createElement('tr');
+      rtr.innerHTML = `<td>${row.period}</td><td>${formatMoney(row.payment)}</td><td>${formatMoney(row.interest)}</td><td>${formatMoney(row.principal)}</td><td>${formatMoney(row.remainingBalance)}</td>`;
+      tbl.appendChild(rtr);
+    });
+    schedDiv.appendChild(tbl);
+  });
+}
+
+document.getElementById('compute-dividend-btn').addEventListener('click', () => {
+  accumulateContributions();
+  const totalContrib = members.reduce((sum, m) => sum + m.totalContributed, 0);
+  const dividendPool = totalContrib * 0.10;
+  const reportDiv = document.getElementById('dividend-report');
+  reportDiv.innerHTML = `<p>Total Contributions: ${formatMoney(totalContrib)}</p><p>Dividend Pool (10%): ${formatMoney(dividendPool)}</p>`;
+  const tbl = document.createElement('table');
+  tbl.innerHTML = `<thead><tr><th>Member</th><th>Total Contributed</th><th>Dividend Share</th></tr></thead>`;
+  const tbody = document.createElement('tbody');
+  members.forEach(m => {
+    const share = (m.totalContributed / totalContrib) * dividendPool;
+    m.dividend = share;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${m.name}</td><td>${formatMoney(m.totalContributed)}</td><td>${formatMoney(share)}</td>`;
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+  reportDiv.appendChild(tbl);
+});
+
+document.getElementById('print-report-btn').addEventListener('click', () => {
+  window.print();
+});
+
+setInterval(() => {
+  accumulateContributions();
+  updateMembersTable();
+}, 10000);
